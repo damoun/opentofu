@@ -6,6 +6,7 @@
 package command
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -140,7 +141,57 @@ func TestProvidersLock_args(t *testing.T) {
 			t.Fatalf("wrong exit code; got %d", code)
 		}
 		output := cmdOutput.Stderr()
-		if !strings.Contains(output, "The -fs-mirror and -net-mirror command line options are mutually-exclusive.") {
+		if !strings.Contains(output, "Invalid installation method options") {
+			t.Fatalf("missing expected error message: %s", output)
+		}
+	})
+
+	t.Run("oci-mirror and fs-mirror collision", func(t *testing.T) {
+		view, done := testView(t)
+		c := &ProvidersLockCommand{
+			Meta: Meta{
+				WorkingDir: workdir.NewDir("."),
+				View:       view,
+			},
+		}
+
+		args := []string{
+			"-oci-mirror=example.com/providers/{namespace}/{type}",
+			"-fs-mirror=/foo/",
+		}
+		code := c.Run(args)
+		cmdOutput := done(t)
+		if code != cli.RunResultHelp {
+			t.Fatalf("wrong exit code; got %d", code)
+		}
+		output := cmdOutput.Stderr()
+		if !strings.Contains(output, "Invalid installation method options") {
+			t.Fatalf("missing expected error message: %s", output)
+		}
+	})
+
+	t.Run("invalid oci-mirror template", func(t *testing.T) {
+		view, done := testView(t)
+		c := &ProvidersLockCommand{
+			Meta: Meta{
+				WorkingDir: workdir.NewDir("."),
+				View:       view,
+				OCIRepositoryStoreFactory: func(_ context.Context, _, _ string) (getproviders.OCIRepositoryStore, error) {
+					return nil, nil
+				},
+			},
+		}
+
+		args := []string{"-oci-mirror=example.com/providers/{namespace}"}
+		code := c.Run(args)
+		cmdOutput := done(t)
+		if code != 1 {
+			t.Fatalf("wrong exit code; expected 1, got %d", code)
+		}
+		output := cmdOutput.Stderr()
+		if !strings.Contains(output, "Invalid OCI mirror template") {
+
+
 			t.Fatalf("missing expected error message: %s", output)
 		}
 	})

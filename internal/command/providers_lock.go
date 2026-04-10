@@ -78,6 +78,9 @@ func (c *ProvidersLockCommand) Run(rawArgs []string) int {
 	if args.NetMirrorURL != "" {
 		span.SetAttributes(traceattrs.String("opentofu.provider.lock.netmirror", args.NetMirrorURL))
 	}
+	if args.OCIMirrorTemplate != "" {
+		span.SetAttributes(traceattrs.String("opentofu.provider.lock.ocimirror", args.OCIMirrorTemplate))
+	}
 
 	providerStrs := args.Providers
 
@@ -137,6 +140,29 @@ func (c *ProvidersLockCommand) Run(rawArgs []string) int {
 		// don't use this client directly.
 		httpTimeout := c.registryHTTPClient(ctx).HTTPClient.Timeout
 		source = getproviders.NewHTTPMirrorSource(ctx, u, c.Services.CredentialsSource(), httpTimeout, c.ProviderSourceLocationConfig)
+	case args.OCIMirrorTemplate != "":
+		if c.OCIRepositoryStoreFactory == nil {
+			diags = diags.Append(tfdiags.Sourceless(
+				tfdiags.Error,
+				"OCI mirror not available",
+				"OCI mirror support is not available in this environment.",
+			))
+			tracing.SetSpanError(span, diags)
+			view.Diagnostics(diags)
+			return 1
+		}
+		resolveAddr, err := parseOCIMirrorURITemplate(args.OCIMirrorTemplate)
+		if err != nil {
+			diags = diags.Append(tfdiags.Sourceless(
+				tfdiags.Error,
+				"Invalid OCI mirror template",
+				err.Error(),
+			))
+			tracing.SetSpanError(span, diags)
+			view.Diagnostics(diags)
+			return 1
+		}
+		source = getproviders.NewOCIRegistryMirrorSource(ctx, resolveAddr, c.OCIRepositoryStoreFactory)
 	default:
 		// With no special options we consult upstream registries directly,
 		// because that gives us the most information to produce as complete
@@ -395,6 +421,21 @@ Options:
                      published in an upstream registry. In this case, the set
                      of valid checksums will be limited only to what OpenTofu
                      can learn from the data in the mirror indices.
+
+  -oci-mirror=tmpl   Consult an OCI registry mirror instead of the origin
+                     registry for each of the given providers.
+
+                     The argument is an RFC 6570 Level 1 URI template that
+                     maps provider source addresses to OCI repository
+                     addresses. The template must include {namespace} and
+                     {type}. Include {hostname} if locking providers from
+                     registries other than registry.opentofu.org.
+
+                     For example: example.com/providers/{namespace}/{type}
+
+                     This would be necessary to generate lock file entries for
+                     a provider that is available only via an OCI mirror, and
+                     not published in an upstream registry.
 
   -platform=os_arch  Choose a target platform to request package checksums
                      for.
