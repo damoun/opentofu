@@ -186,10 +186,11 @@ func TestParseProvidersLock_vars(t *testing.T) {
 
 func providersLockArgsWithDefaults(mutate func(v *ProvidersLock)) *ProvidersLock {
 	ret := &ProvidersLock{
-		Providers:    nil,
-		OptPlatforms: nil,
-		FsMirrorDir:  "",
-		NetMirrorURL: "",
+		Providers:         nil,
+		OptPlatforms:      nil,
+		FsMirrorDir:       "",
+		NetMirrorURL:      "",
+		OCIMirrorTemplate: "",
 		ViewOptions: ViewOptions{
 			ViewType:     ViewHuman,
 			InputEnabled: false,

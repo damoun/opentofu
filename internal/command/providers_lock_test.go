@@ -190,8 +190,6 @@ func TestProvidersLock_args(t *testing.T) {
 		}
 		output := cmdOutput.Stderr()
 		if !strings.Contains(output, "Invalid OCI mirror template") {
-
-
 			t.Fatalf("missing expected error message: %s", output)
 		}
 	})
