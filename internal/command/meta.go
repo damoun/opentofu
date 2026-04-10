@@ -271,6 +271,10 @@ type Meta struct {
 	// In any other cases, this configuration is built and used directly in `realMain`
 	// when the providers sources are built.
 	ProviderSourceLocationConfig getproviders.LocationConfig
+
+	// OCIRepositoryStoreFactory is used by `tofu providers lock` when the
+	// -oci-mirror flag is set. It is nil when OCI mirror support is not needed.
+	OCIRepositoryStoreFactory func(ctx context.Context, registryDomain, repositoryName string) (getproviders.OCIRepositoryStore, error)
 }
 
 type testingOverrides struct {

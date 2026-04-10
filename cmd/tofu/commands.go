@@ -7,6 +7,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/signal"
 
@@ -118,6 +119,14 @@ func initCommands(
 		// use of the OpenTofu configuration files. Therefore, there is no way to configure
 		// the retries from other places than env vars.
 		ProviderSourceLocationConfig: providerSourceLocationConfigFromEnv(),
+
+		OCIRepositoryStoreFactory: func(ctx context.Context, registryDomain, repositoryName string) (getproviders.OCIRepositoryStore, error) {
+			credsPolicy, err := config.OCICredentialsPolicy(ctx)
+			if err != nil {
+				return nil, fmt.Errorf("invalid credentials configuration for OCI registries: %w", err)
+			}
+			return getOCIRepositoryStore(ctx, registryDomain, repositoryName, credsPolicy)
+		},
 	}
 
 	// The command list is included in the tofu -help
