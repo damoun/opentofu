@@ -69,7 +69,31 @@ func TestParseProvidersLock_basicValidation(t *testing.T) {
 				v.FsMirrorDir = "/path"
 				v.NetMirrorURL = "https://example.com"
 			}),
-			wantErrText: "The -fs-mirror and -net-mirror command line options are mutually-exclusive.",
+			wantErrText: "The -fs-mirror, -net-mirror and -oci-mirror command line options are mutually-exclusive.",
+		},
+		"oci-mirror flag": {
+			args: []string{"-oci-mirror=example.com/providers/{namespace}/{type}"},
+			want: providersLockArgsWithDefaults(func(v *ProvidersLock) {
+				v.Providers = []string{}
+				v.OCIMirrorTemplate = "example.com/providers/{namespace}/{type}"
+			}),
+		},
+		"oci-mirror and fs-mirror error": {
+			args: []string{"-oci-mirror=example.com/providers/{namespace}/{type}", "-fs-mirror=/path"},
+			want: providersLockArgsWithDefaults(func(v *ProvidersLock) {
+				v.OCIMirrorTemplate = "example.com/providers/{namespace}/{type}"
+				v.FsMirrorDir = "/path"
+			}),
+			wantErrText: "The -fs-mirror, -net-mirror and -oci-mirror command line options are mutually-exclusive.",
+		},
+		"oci-mirror and net-mirror error": {
+			args: []string{"-oci-mirror=example.com/providers/{namespace}/{type}", "-net-mirror=https://example.com"},
+			want: providersLockArgsWithDefaults(func(v *ProvidersLock) {
+				v.OCIMirrorTemplate = "example.com/providers/{namespace}/{type}"
+				v.NetMirrorURL = "https://example.com"
+			}),
+			wantErrText: "The -fs-mirror, -net-mirror and -oci-mirror command line options are mutually-exclusive.",
+
 		},
 		"mixed flags and providers": {
 			args: []string{"-platform=linux_amd64", "-platform=darwin_arm64", "test_ns/test_provider", "test_ns2/test_provider2"},
