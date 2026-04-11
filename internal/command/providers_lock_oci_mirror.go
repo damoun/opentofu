@@ -32,12 +32,23 @@ func parseOCIMirrorURITemplate(template string) (func(addrs.Provider) (registryD
 
 	hasHostname := strings.Contains(template, "{hostname}")
 
+	trial, err := uritemplates.ExpandLevel1(template, map[string]string{
+		"hostname":  "example.com",
+		"namespace": "example-namespace",
+		"type":      "example-type",
+	})
+	if err != nil {
+		return nil, fmt.Errorf("invalid URI template for -oci-mirror: %w", err)
+	}
+	if _, _, err := ociauthconfig.ParseRepositoryAddressPrefix(trial); err != nil {
+		return nil, fmt.Errorf("invalid URI template for -oci-mirror: template must produce a valid OCI repository address, e.g. \"registry.example.com/{namespace}/{type}\"")
+	}
+
 	return func(provider addrs.Provider) (string, string, error) {
 		if !hasHostname && provider.Hostname != addrs.DefaultProviderRegistryHost {
 			return "", "", fmt.Errorf(
 				"-oci-mirror template must include {hostname} when locking providers from registries other than %s, but provider %s belongs to %s",
 				addrs.DefaultProviderRegistryHost, provider, provider.Hostname,
-
 			)
 		}
 

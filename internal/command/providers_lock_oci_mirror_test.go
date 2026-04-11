@@ -41,6 +41,10 @@ func TestParseOCIMirrorURITemplate(t *testing.T) {
 			template: "example.com/{bad operator}/{type}",
 			wantErr:  "invalid URI template for -oci-mirror",
 		},
+		"no registry domain": {
+			template: "{namespace}:{type}",
+			wantErr:  "valid OCI repository address",
+		},
 	}
 
 	for name, tc := range tests {
