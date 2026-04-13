@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"sync"
 
 	"github.com/hashicorp/go-plugin"
 	"github.com/hashicorp/go-retryablehttp"
@@ -22,6 +23,7 @@ import (
 	"github.com/opentofu/opentofu/internal/addrs"
 	"github.com/opentofu/opentofu/internal/command"
 	"github.com/opentofu/opentofu/internal/command/cliconfig"
+	"github.com/opentofu/opentofu/internal/command/cliconfig/ociauthconfig"
 	"github.com/opentofu/opentofu/internal/command/views"
 	"github.com/opentofu/opentofu/internal/getmodules"
 	"github.com/opentofu/opentofu/internal/getproviders"
@@ -120,13 +122,22 @@ func initCommands(
 		// the retries from other places than env vars.
 		ProviderSourceLocationConfig: providerSourceLocationConfigFromEnv(),
 
-		OCIRepositoryStoreFactory: func(ctx context.Context, registryDomain, repositoryName string) (getproviders.OCIRepositoryStore, error) {
-			credsPolicy, err := config.OCICredentialsPolicy(ctx)
-			if err != nil {
-				return nil, fmt.Errorf("invalid credentials configuration for OCI registries: %w", err)
+		OCIRepositoryStoreFactory: func() func(ctx context.Context, registryDomain, repositoryName string) (getproviders.OCIRepositoryStore, error) {
+			var (
+				cachedCredsPolicy     ociauthconfig.CredentialsConfigs
+				cachedCredsPolicyErr  error
+				cachedCredsPolicyOnce sync.Once
+			)
+			return func(ctx context.Context, registryDomain, repositoryName string) (getproviders.OCIRepositoryStore, error) {
+				cachedCredsPolicyOnce.Do(func() {
+					cachedCredsPolicy, cachedCredsPolicyErr = config.OCICredentialsPolicy(ctx)
+				})
+				if cachedCredsPolicyErr != nil {
+					return nil, fmt.Errorf("invalid credentials configuration for OCI registries: %w", cachedCredsPolicyErr)
+				}
+				return getOCIRepositoryStore(ctx, registryDomain, repositoryName, cachedCredsPolicy)
 			}
-			return getOCIRepositoryStore(ctx, registryDomain, repositoryName, credsPolicy)
-		},
+		}(),
 	}
 
 	// The command list is included in the tofu -help
