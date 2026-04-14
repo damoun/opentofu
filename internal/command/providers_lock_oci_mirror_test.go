@@ -99,6 +99,16 @@ func TestParseOCIMirrorURITemplate_expansion(t *testing.T) {
 			wantDomain: "mirror.example.com",
 			wantRepo:   "custom.registry.example.com/myns/myprovider",
 		},
+		"registry with port in hostname": {
+			template: "{hostname}/{namespace}/{type}",
+			provider: addrs.Provider{
+				Hostname:  svchost.Hostname("localhost:8080"),
+				Namespace: "myns",
+				Type:      "myprovider",
+			},
+			wantDomain: "localhost:8080",
+			wantRepo:   "myns/myprovider",
+		},
 		"non-default registry without hostname errors": {
 			template: "mirror.example.com/providers/{namespace}/{type}",
 			provider: addrs.Provider{

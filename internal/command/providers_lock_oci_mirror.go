@@ -52,8 +52,10 @@ func parseOCIMirrorURITemplate(template string) (func(addrs.Provider) (registryD
 			)
 		}
 
-		expanded, err := uritemplates.ExpandLevel1(template, map[string]string{
-			"hostname":  provider.Hostname.String(),
+		// Substitute {hostname} directly to avoid RFC 6570 percent-encoding
+		// the colon in registry addresses that include a port (e.g. localhost:8080).
+		withHost := strings.ReplaceAll(template, "{hostname}", provider.Hostname.String())
+		expanded, err := uritemplates.ExpandLevel1(withHost, map[string]string{
 			"namespace": provider.Namespace,
 			"type":      provider.Type,
 		})
